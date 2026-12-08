@@ -169,8 +169,10 @@ fun Home() {
     fun toggleConnection() {
         vm.setVpnState(context)
         scope.launch {
-            delay(1200)
-            vm.checkVpnState(context)
+            repeat(10) {
+                delay(500)
+                vm.checkVpnState(context)
+            }
         }
     }
 
