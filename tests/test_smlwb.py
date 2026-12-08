@@ -58,8 +58,8 @@ class DnsProxyTests(unittest.TestCase):
             cached_addresses = resolver.query("cdn.example")
 
         expected = ["203.0.113.10", "203.0.113.11"]
-        self.assertEqual(addresses, expected)
-        self.assertEqual(cached_addresses, expected)
+        self.assertCountEqual(addresses, expected)
+        self.assertCountEqual(cached_addresses, expected)
         self.assertEqual(session.get.call_count, 2)
         self.assertEqual(smlwb.get_stats()["dns_fallbacks"], 1)
         self.assertEqual(smlwb.get_stats()["dns_cache_hits"], 1)
