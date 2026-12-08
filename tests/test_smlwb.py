@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 import dns.message
 import dns.rrset
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app" / "src" / "main" / "python"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "python"))
 import smlwb
 
 
