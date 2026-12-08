@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -212,17 +215,54 @@ fun Home() {
                     Spacer(Modifier.height(24.dp))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Box(
-                            Modifier.size(174.dp)
+                            Modifier.size(204.dp)
                                 .clip(CircleShape)
-                                .background(if (vm.vpnState) Orange else PanelLight)
-                                .border(2.dp, if (vm.vpnState) Orange.copy(alpha = 0.55f) else Muted.copy(alpha = 0.22f), CircleShape)
                                 .clickable { toggleConnection() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("⏻", color = if (vm.vpnState) Ink else Cream, fontSize = 76.sp, lineHeight = 82.sp)
-                                Text(if (vm.vpnState) "TURN OFF" else "TURN ON", color = if (vm.vpnState) Ink else Cream, fontSize = 11.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                            Canvas(Modifier.fillMaxSize()) {
+                                val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+                                drawCircle(
+                                    color = if (vm.vpnState) Orange.copy(alpha = 0.13f) else Muted.copy(alpha = 0.07f),
+                                    radius = size.minDimension * 0.49f
+                                )
+                                drawCircle(
+                                    color = if (vm.vpnState) Orange.copy(alpha = 0.52f) else Muted.copy(alpha = 0.22f),
+                                    radius = size.minDimension * 0.46f,
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                                drawCircle(
+                                    color = if (vm.vpnState) Orange else PanelLight,
+                                    radius = size.minDimension * 0.385f
+                                )
+                                val iconColor = if (vm.vpnState) Ink else Cream
+                                val stroke = 5.dp.toPx()
+                                val iconRadius = size.minDimension * 0.19f
+                                drawArc(
+                                    color = iconColor,
+                                    startAngle = 45f,
+                                    sweepAngle = 270f,
+                                    useCenter = false,
+                                    topLeft = androidx.compose.ui.geometry.Offset(center.x - iconRadius, center.y - iconRadius),
+                                    size = androidx.compose.ui.geometry.Size(iconRadius * 2f, iconRadius * 2f),
+                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                )
+                                drawLine(
+                                    color = iconColor,
+                                    start = androidx.compose.ui.geometry.Offset(center.x, center.y - iconRadius * 1.28f),
+                                    end = androidx.compose.ui.geometry.Offset(center.x, center.y + iconRadius * 0.12f),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
                             }
+                            Text(
+                                if (vm.vpnState) "CONNECTED" else "CONNECT",
+                                color = if (vm.vpnState) Ink else Cream,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)
+                            )
                         }
                     }
                     Spacer(Modifier.height(12.dp))
