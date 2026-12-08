@@ -26,7 +26,7 @@ class DnsProxyTests(unittest.TestCase):
 
     def test_connect_request_parser(self):
         host, port = smlwb.extract_server_name_and_port(
-            b"CONNECT youtube.com:443 HTTP/1.1\\r\\nHost: youtube.com\\r\\n\\r\\n"
+            b"CONNECT youtube.com:443 HTTP/1.1\r\nHost: youtube.com\r\n\r\n"
         )
         self.assertEqual(host, "youtube.com")
         self.assertEqual(port, 443)
