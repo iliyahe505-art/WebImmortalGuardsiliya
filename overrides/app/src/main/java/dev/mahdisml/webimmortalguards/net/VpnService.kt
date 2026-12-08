@@ -22,6 +22,7 @@ import dev.mahdisml.webimmortalguards.Strings.home_text_on
 import dev.mahdisml.webimmortalguards.Strings.package_name
 import dev.mahdisml.webimmortalguards.Strings.start_action
 import dev.mahdisml.webimmortalguards.Strings.stop_action
+import dev.mahdisml.webimmortalguards.Strings.restart_proxy_action
 import dev.mahdisml.webimmortalguards.Strings.vpn_address
 import java.io.IOException
 
@@ -46,6 +47,11 @@ class VpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             stop_action -> stopVpn()
+            restart_proxy_action -> {
+                if (vpnInterface != null) {
+                    vpnAdapter.start(AppSettings.dnsUrl(this))
+                }
+            }
             else -> startVpn()
         }
         return START_NOT_STICKY
