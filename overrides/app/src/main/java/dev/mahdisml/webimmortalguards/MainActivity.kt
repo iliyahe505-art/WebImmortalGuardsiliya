@@ -130,14 +130,19 @@ fun Home() {
         while (true) {
             rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
             tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
-            ping = withContext(Dispatchers.IO) {
+            ping = if (vm.vpnState) withContext(Dispatchers.IO) {
                 try {
-                    val started = System.currentTimeMillis()
-                    Socket().use { it.connect(InetSocketAddress("sky.rethinkdns.com", 443), 2500) }
-                    "${System.currentTimeMillis() - started} ms"
+                    val resolverIp = when (AppSettings.dns(context)) {
+                        "cloudflare" -> "1.1.1.1"
+                        "quad9" -> "9.9.9.9"
+                        else -> "172.67.162.27"
+                    }
+                    val started = android.os.SystemClock.elapsedRealtime()
+                    Socket().use { it.connect(InetSocketAddress(resolverIp, 443), 1800) }
+                    "${android.os.SystemClock.elapsedRealtime() - started} ms"
                 } catch (_: Exception) { "Unavailable" }
-            }
-            delay(15000)
+            } else "--"
+            delay(if (vm.vpnState) 15000 else 30000)
         }
     }
 
@@ -169,7 +174,7 @@ fun Home() {
                         Spacer(Modifier.width(8.dp))
                         Text(if (vm.vpnState) "PROTECTION ACTIVE" else "READY WHEN YOU ARE", color = if (vm.vpnState) Green else Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text("1.3.0", color = Muted, fontSize = 11.sp)
+                        Text("1.4.0", color = Muted, fontSize = 11.sp)
                     }
                     Spacer(Modifier.height(20.dp))
                     Text(if (vm.vpnState) "You're all set." else "Stay in control.", color = Cream, fontSize = 27.sp, fontWeight = FontWeight.Bold)
@@ -196,9 +201,9 @@ fun Home() {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("PING", ping, Modifier.weight(1f))
-                MetricCard("DOWNLOAD", formatBytes(rx), Modifier.weight(1f))
-                MetricCard("UPLOAD", formatBytes(tx), Modifier.weight(1f))
+                MetricCard("DNS TCP", ping, Modifier.weight(1f))
+                MetricCard("APP RX", formatBytes(rx), Modifier.weight(1f))
+                MetricCard("APP TX", formatBytes(tx), Modifier.weight(1f))
             }
         }
         item {
@@ -216,7 +221,7 @@ fun Home() {
         }
         item {
             Text("A small note", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("Ping checks the DoH host over TCP. Traffic figures are Android's per-app network counters and may include background app traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("DNS TCP measures a TCP handshake to the selected resolver IP, not ICMP ping. App RX/TX are Android UID counters, not total tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -338,7 +343,7 @@ fun Settings() {
                     Text("DNS over HTTPS provider", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     listOf("auto" to "Automatic", "cloudflare" to "Cloudflare", "quad9" to "Quad9").forEach { (key, label) ->
-                        ModeRow(label, when (key) { "cloudflare" -> "1.1.1.1 · DNS over HTTPS"; "quad9" -> "9.9.9.9 · DNS over HTTPS"; else -> "RethinkDNS · Automatic" }, dns == key) {
+                        ModeRow(label, when (key) { "cloudflare" -> "Cloudflare primary · RethinkDNS + Quad9 fallback"; "quad9" -> "Quad9 primary · RethinkDNS + Cloudflare fallback"; else -> "RethinkDNS primary · Cloudflare + Quad9 fallback" }, dns == key) {
                             dns = key
                             AppSettings.setDns(context, key)
                         }
@@ -351,7 +356,7 @@ fun Settings() {
             Text("Swipe down twice, tap the pencil / edit button, then drag the Alaki tile into your active tiles.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
         }
         item {
-            Text("Alaki 1.3.0  ·  DNS-over-HTTPS proxy helper, not a full VPN.", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
+            Text("Alaki 1.4.0  ·  DNS-over-HTTPS proxy helper, not a full VPN.", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
         }
     }
 }
