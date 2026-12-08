@@ -342,12 +342,14 @@ fun Settings() {
                     Divider(Modifier.padding(vertical = 12.dp), color = PanelLight)
                     Text("DNS over HTTPS provider", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
-                    listOf("auto" to "Automatic", "cloudflare" to "Cloudflare", "quad9" to "Quad9").forEach { (key, label) ->
+                    listOf("auto" to "RethinkDNS · Auto fallback", "cloudflare" to "Cloudflare · Auto fallback", "quad9" to "Quad9 · Auto fallback").forEach { (key, label) ->
                         ModeRow(label, when (key) { "cloudflare" -> "Cloudflare primary · RethinkDNS + Quad9 fallback"; "quad9" -> "Quad9 primary · RethinkDNS + Cloudflare fallback"; else -> "RethinkDNS primary · Cloudflare + Quad9 fallback" }, dns == key) {
                             dns = key
                             AppSettings.setDns(context, key)
+                            if (vm.vpnState) VpnController(context).restartProxy()
                         }
                     }
+                    Text("DNS changes restart the local proxy automatically when Alaki is connected.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
         }
