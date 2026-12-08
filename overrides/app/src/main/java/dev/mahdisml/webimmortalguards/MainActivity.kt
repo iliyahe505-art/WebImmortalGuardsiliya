@@ -172,7 +172,7 @@ fun Home() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(if (vm.vpnState) Green else Muted))
                         Spacer(Modifier.width(8.dp))
-                        Text(if (vm.vpnState) "PROTECTION ACTIVE" else "READY WHEN YOU ARE", color = if (vm.vpnState) Green else Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                        Text(if (vm.vpnState) "PROXY ACTIVE" else "READY WHEN YOU ARE", color = if (vm.vpnState) Green else Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
                         Text("1.4.0", color = Muted, fontSize = 11.sp)
                     }
@@ -180,7 +180,7 @@ fun Home() {
                     Text(if (vm.vpnState) "You're all set." else "Stay in control.", color = Cream, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (vm.vpnState) "Alaki is handling traffic for the apps in your current profile."
+                        if (vm.vpnState) "Alaki proxy is running. Apps that respect Android proxy settings can use it."
                         else "Turn Alaki on when you want your selected apps to use the proxy.",
                         color = Muted, fontSize = 14.sp, lineHeight = 20.sp
                     )
@@ -213,7 +213,7 @@ fun Home() {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("App routing", color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(if (AppSettings.mode(context) == AppSettings.MODE_ONLY) "Only selected apps use Alaki" else "All apps except selected ones use Alaki", color = Muted, fontSize = 12.sp)
+                        Text(if (AppSettings.mode(context) == AppSettings.MODE_ONLY) "Only selected apps are configured to use Alaki" else "All apps except selected ones are configured to use Alaki", color = Muted, fontSize = 12.sp)
                     }
                     Text("›", color = Orange, fontSize = 28.sp)
                 }
