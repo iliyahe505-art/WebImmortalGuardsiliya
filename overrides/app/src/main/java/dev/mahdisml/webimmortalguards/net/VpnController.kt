@@ -27,16 +27,27 @@ class VpnController(context: Context) {
     }
 
     fun endVpn() {
+        setServiceActive(appContext, false)
         val intent = Intent(appContext, VpnService::class.java).apply {
             action = stop_action
         }
         ContextCompat.startForegroundService(appContext, intent)
     }
 
-    fun isOn(): Boolean {
-        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        return manager.activeNotifications.any {
-            it.id == 1 && it.packageName == package_name
+    fun isOn(): Boolean = appContext
+        .getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+        .getBoolean(STATE_ACTIVE, false)
+
+    companion object {
+        private const val STATE_PREFS = "alaki_service_state"
+        private const val STATE_ACTIVE = "service_active"
+
+        fun setServiceActive(context: Context, active: Boolean) {
+            context.applicationContext
+                .getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(STATE_ACTIVE, active)
+                .apply()
         }
     }
 }
