@@ -25,6 +25,7 @@ offline_DNS = {
     "dns.quad9.net": "9.9.9.9",
 }
 my_socket_timeout = 15
+my_dns_timeout = (3, 5)
 LINE_BREAK = bytes((13, 10))
 LINE_BREAK_TEXT = chr(13) + chr(10)
 
@@ -84,7 +85,7 @@ class DnsOverFragment:
         name = server_name.rstrip(".").lower()
         bootstrap_ip = offline_DNS.get(name)
         if bootstrap_ip:
-            return bootstrap_ip
+            return [bootstrap_ip]
 
         now = time.monotonic()
         with DNS_cache_lock:
@@ -106,7 +107,7 @@ class DnsOverFragment:
                     endpoint + query_base64,
                     headers={"accept": "application/dns-message"},
                     proxies=self.fragment_proxy,
-                    timeout=(5, my_socket_timeout),
+                    timeout=my_dns_timeout,
                 )
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                 if response.status_code != 200 or content_type != "application/dns-message":
@@ -402,4 +403,5 @@ def main():
         server.listen()
     finally:
         server.close()
-        _server_instance = None
+        if _server_instance is server:
+            _server_instance = None
