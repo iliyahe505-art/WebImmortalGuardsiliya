@@ -31,6 +31,9 @@ LINE_BREAK_TEXT = chr(13) + chr(10)
 
 DNS_cache = {}
 DNS_cache_lock = threading.Lock()
+_provider_health_lock = threading.Lock()
+_provider_cooldowns = {}
+PROVIDER_COOLDOWN_SECONDS = 30
 _stats_lock = threading.Lock()
 _stats = {
     "dns_queries": 0,
@@ -61,6 +64,16 @@ def get_stats():
 def _bump_stat(key, amount=1):
     with _stats_lock:
         _stats[key] = _stats.get(key, 0) + amount
+
+
+def _mark_provider_failure(endpoint):
+    with _provider_health_lock:
+        _provider_cooldowns[endpoint] = time.monotonic() + PROVIDER_COOLDOWN_SECONDS
+
+
+def _mark_provider_success(endpoint):
+    with _provider_health_lock:
+        _provider_cooldowns.pop(endpoint, None)
 
 
 def _session():
@@ -100,7 +113,16 @@ class DnsOverFragment:
         query_message = dns.message.make_query(name, "A")
         query_base64 = base64.urlsafe_b64encode(query_message.to_wire()).decode("ascii").rstrip("=")
 
-        for index, endpoint in enumerate(self.urls):
+        with _provider_health_lock:
+            endpoints = [
+                endpoint for endpoint in self.urls
+                if _provider_cooldowns.get(endpoint, 0) <= now
+            ]
+        if not endpoints:
+            endpoints = list(self.urls)
+
+        preferred_endpoint = self.urls[0] if self.urls else None
+        for endpoint in endpoints:
             response = None
             try:
                 response = _session().get(
@@ -111,6 +133,7 @@ class DnsOverFragment:
                 )
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                 if response.status_code != 200 or content_type != "application/dns-message":
+                    _mark_provider_failure(endpoint)
                     continue
                 answer = dns.message.from_wire(response.content)
                 if answer.rcode() != dns.rcode.NOERROR:
@@ -133,6 +156,7 @@ class DnsOverFragment:
                         _bump_stat("dns_fallbacks")
                     return addresses
             except Exception as exc:
+                _mark_provider_failure(endpoint)
                 if is_logging:
                     print("DoH provider failed:", endpoint, repr(exc))
             finally:
