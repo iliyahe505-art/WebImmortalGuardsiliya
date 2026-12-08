@@ -119,8 +119,8 @@ fun Home() {
     val context = LocalContext.current
     val vm: MainViewModel = viewModel()
     var ping by remember { mutableStateOf("--") }
-    var rx by remember { mutableLongStateOf(TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)) }
-    var tx by remember { mutableLongStateOf(TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)) }
+    var rx by remember { mutableStateOf(TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)) }
+    var tx by remember { mutableStateOf(TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)) }
 
     LaunchedEffect(Unit) { vm.checkVpnState(context) }
     AppCore.OnLifecycleEvent { _, event ->
@@ -300,7 +300,7 @@ fun Settings() {
             }
         }
         item {
-            SectionTitle("YOUR APPS", "${selected.size} selected · ${apps.size} apps found")
+            SectionTitle("YOUR APPS", "${selected.size} selected · ${apps.size} apps found · changes apply after reconnecting")
         }
         items(apps, key = { it.packageName }) { app ->
             Row(
@@ -336,7 +336,7 @@ fun Settings() {
                             AppSettings.setAutoReconnect(context, it)
                         }, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Orange))
                     }
-                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = PanelLight)
+                    Divider(Modifier.padding(vertical = 12.dp), color = PanelLight)
                     Text("DNS over HTTPS provider", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     listOf("auto" to "Automatic", "cloudflare" to "Cloudflare", "quad9" to "Quad9").forEach { (key, label) ->
