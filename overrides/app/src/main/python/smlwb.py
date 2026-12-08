@@ -136,6 +136,7 @@ class DnsOverFragment:
                     _mark_provider_failure(endpoint)
                     continue
                 answer = dns.message.from_wire(response.content)
+                _mark_provider_success(endpoint)
                 if answer.rcode() != dns.rcode.NOERROR:
                     continue
 
@@ -152,7 +153,7 @@ class DnsOverFragment:
                     if ttl:
                         with DNS_cache_lock:
                             DNS_cache[name] = (addresses, time.monotonic() + ttl)
-                    if index:
+                    if endpoint != preferred_endpoint:
                         _bump_stat("dns_fallbacks")
                     return addresses
             except Exception as exc:
