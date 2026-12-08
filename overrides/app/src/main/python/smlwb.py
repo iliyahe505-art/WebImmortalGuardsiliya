@@ -25,6 +25,7 @@ offline_DNS = {
     "dns.quad9.net": "9.9.9.9",
 }
 my_socket_timeout = 15
+my_connect_timeout = 5
 my_dns_timeout = (3, 5)
 LINE_BREAK = bytes((13, 10))
 LINE_BREAK_TEXT = chr(13) + chr(10)
@@ -314,7 +315,7 @@ class ThreadedServer:
         server_socket = None
         try:
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            server_socket.settimeout(my_socket_timeout)
+            server_socket.settimeout(my_connect_timeout)
             server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             try:
                 socket.inet_aton(server_name)
@@ -334,10 +335,13 @@ class ThreadedServer:
                     last_error = exc
                     _close_socket(server_socket)
                     server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    server_socket.settimeout(my_socket_timeout)
+                    server_socket.settimeout(my_connect_timeout)
                     server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             if not connected:
                 raise last_error or OSError("Unable to connect to any resolved address")
+            # Keep established streams alive across long idle periods.
+            server_socket.settimeout(None)
+            client_socket.settimeout(None)
             response = LINE_BREAK.join([
                 b"HTTP/1.1 200 Connection established",
                 b"Proxy-agent: Alaki/1.4.0",
