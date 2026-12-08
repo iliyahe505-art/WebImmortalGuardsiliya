@@ -135,7 +135,7 @@ fun Home() {
         while (true) {
             rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
             tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
-            delay(2000)
+            delay(5000)
         }
     }
 
@@ -199,7 +199,7 @@ fun Home() {
                         Spacer(Modifier.width(8.dp))
                         Text(if (vm.vpnState) "PROXY ACTIVE" else "READY WHEN YOU ARE", color = if (vm.vpnState) Green else Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text("1.4.0", color = Muted, fontSize = 11.sp)
+                        Text("1.5.0", color = Muted, fontSize = 11.sp)
                     }
                     Spacer(Modifier.height(20.dp))
                     Text(if (vm.vpnState) "You're all set." else "Stay in control.", color = Cream, fontSize = 27.sp, fontWeight = FontWeight.Bold)
