@@ -13,7 +13,7 @@ num_fragment = 300
 fragment_sleep = 0.001
 is_logging = False
 DNS_url = "https://sky.rethinkdns.com/?dns="
-offline_DNS = {"sky.rethinkdns.com": "172.67.162.27"}
+offline_DNS = {\n    "sky.rethinkdns.com": "172.67.162.27",\n    "cloudflare-dns.com": "1.1.1.1",\n    "dns.quad9.net": "9.9.9.9",\n}
 my_socket_timeout = 21
 first_time_sleep = 0.1
 accept_time_sleep = 0.01
