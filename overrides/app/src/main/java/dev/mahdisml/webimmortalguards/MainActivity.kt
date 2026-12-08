@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +35,7 @@ import dev.mahdisml.webimmortalguards.ui.theme.WebImmortalGuardsTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -119,8 +121,11 @@ fun Home() {
     val context = LocalContext.current
     val vm: MainViewModel = viewModel()
     var ping by remember { mutableStateOf("--") }
+    var pingStatus by remember { mutableStateOf("Not tested yet") }
+    var pingRunning by remember { mutableStateOf(false) }
     var rx by remember { mutableStateOf(TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)) }
     var tx by remember { mutableStateOf(TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { vm.checkVpnState(context) }
     AppCore.OnLifecycleEvent { _, event ->
@@ -130,7 +135,17 @@ fun Home() {
         while (true) {
             rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
             tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
-            ping = if (vm.vpnState) withContext(Dispatchers.IO) {
+            delay(2000)
+        }
+    }
+
+    fun testPing() {
+        if (pingRunning) return
+        scope.launch {
+            pingRunning = true
+            ping = "—"
+            pingStatus = "Testing resolver..."
+            val result = withContext(Dispatchers.IO) {
                 try {
                     val resolverIp = when (AppSettings.dns(context)) {
                         "cloudflare" -> "1.1.1.1"
@@ -138,11 +153,13 @@ fun Home() {
                         else -> "172.67.162.27"
                     }
                     val started = android.os.SystemClock.elapsedRealtime()
-                    Socket().use { it.connect(InetSocketAddress(resolverIp, 443), 1800) }
+                    Socket().use { it.connect(InetSocketAddress(resolverIp, 443), 3500) }
                     "${android.os.SystemClock.elapsedRealtime() - started} ms"
                 } catch (_: Exception) { "Unavailable" }
-            } else "--"
-            delay(if (vm.vpnState) 15000 else 30000)
+            }
+            ping = result
+            pingStatus = if (result == "Unavailable") "Resolver could not be reached" else "Fresh TCP latency result"
+            pingRunning = false
         }
     }
 
@@ -184,24 +201,67 @@ fun Home() {
                         else "Turn Alaki on when you want your selected apps to use the proxy.",
                         color = Muted, fontSize = 14.sp, lineHeight = 20.sp
                     )
-                    Spacer(Modifier.height(22.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(if (vm.vpnState) "ON" else "OFF", color = Orange, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                            Text("Connection", color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(24.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size(174.dp)
+                                .clip(CircleShape)
+                                .background(if (vm.vpnState) Orange else PanelLight)
+                                .border(2.dp, if (vm.vpnState) Orange.copy(alpha = 0.55f) else Muted.copy(alpha = 0.22f), CircleShape)
+                                .clickable { vm.setVpnState(context) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("⏻", color = if (vm.vpnState) Ink else Cream, fontSize = 76.sp, lineHeight = 82.sp)
+                                Text(if (vm.vpnState) "TURN OFF" else "TURN ON", color = if (vm.vpnState) Ink else Cream, fontSize = 11.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Switch(
-                            checked = vm.vpnState,
-                            onCheckedChange = { vm.setVpnState(context) },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Orange, uncheckedThumbColor = Muted, uncheckedTrackColor = PanelLight)
-                        )
                     }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (vm.vpnState) "Tap to pause Alaki" else "Tap to start your connection",
+                        color = Muted, fontSize = 12.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        item {
+            Card(
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = PanelLight)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("PING TEST", color = Orange, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                            Text(pingStatus, color = Muted, fontSize = 11.sp)
+                        }
+                        Text(ping, color = Cream, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = { testPing() },
+                        enabled = !pingRunning,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Ink, disabledContainerColor = Panel, disabledContentColor = Muted)
+                    ) {
+                        if (pingRunning) {
+                            CircularProgressIndicator(Modifier.size(17.dp), color = Ink, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(9.dp))
+                            Text("Testing...")
+                        } else {
+                            Text(if (ping == "--") "Test ping" else "Test again", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Measures a fresh TCP connection to your selected DNS resolver, not ICMP ping.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
                 }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("DNS TCP", ping, Modifier.weight(1f))
                 MetricCard("UID RX", formatBytes(rx), Modifier.weight(1f))
                 MetricCard("UID TX", formatBytes(tx), Modifier.weight(1f))
             }
@@ -221,7 +281,7 @@ fun Home() {
         }
         item {
             Text("A small note", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("DNS TCP measures a TCP handshake to the selected resolver IP, not ICMP ping. UID RX/TX are cumulative Android app counters, not session totals or exact tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("UID RX/TX are cumulative Android app counters, not session totals or exact tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
