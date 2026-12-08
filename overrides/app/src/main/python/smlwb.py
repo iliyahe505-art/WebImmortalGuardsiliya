@@ -5,29 +5,42 @@ import threading
 import time
 
 import dns.message
+import dns.rcode
 import dns.rdatatype
 import requests
 
 listen_PORT = 4525
-num_fragment = 300
-fragment_sleep = 0.001
+num_fragment = 12
+fragment_sleep = 0.0001
 is_logging = False
 DNS_url = "https://sky.rethinkdns.com/?dns="
+DNS_PROVIDERS = {
+    "rethink": "https://sky.rethinkdns.com/?dns=",
+    "cloudflare": "https://cloudflare-dns.com/dns-query?dns=",
+    "quad9": "https://dns.quad9.net/dns-query?dns=",
+}
 offline_DNS = {
     "sky.rethinkdns.com": "172.67.162.27",
     "cloudflare-dns.com": "1.1.1.1",
     "dns.quad9.net": "9.9.9.9",
 }
-my_socket_timeout = 21
-first_time_sleep = 0.1
-accept_time_sleep = 0.01
+my_socket_timeout = 15
 LINE_BREAK = bytes((13, 10))
 LINE_BREAK_TEXT = chr(13) + chr(10)
 
 DNS_cache = {}
-IP_DL_traffic = {}
-IP_UL_traffic = {}
-
+DNS_cache_lock = threading.Lock()
+_stats_lock = threading.Lock()
+_stats = {
+    "dns_queries": 0,
+    "dns_cache_hits": 0,
+    "dns_fallbacks": 0,
+    "dns_failures": 0,
+    "bytes_up": 0,
+    "bytes_down": 0,
+    "active_connections": 0,
+}
+_session_local = threading.local()
 _stop_event = threading.Event()
 _server_instance = None
 
@@ -35,45 +48,92 @@ _server_instance = None
 def configure(dns_url):
     global DNS_url
     DNS_url = str(dns_url)
-    DNS_cache.clear()
+    with DNS_cache_lock:
+        DNS_cache.clear()
+
+
+def get_stats():
+    with _stats_lock:
+        return dict(_stats)
+
+
+def _bump_stat(key, amount=1):
+    with _stats_lock:
+        _stats[key] = _stats.get(key, 0) + amount
+
+
+def _session():
+    session = getattr(_session_local, "session", None)
+    if session is None:
+        session = requests.Session()
+        session.trust_env = False
+        _session_local.session = session
+    return session
 
 
 class DnsOverFragment:
     def __init__(self):
         self.url = DNS_url
-        self.req = requests.Session()
+        preferred = [url for url in DNS_PROVIDERS.values() if url == self.url]
+        if not preferred:
+            preferred = [self.url]
+        self.urls = preferred + [url for url in DNS_PROVIDERS.values() if url not in preferred]
         self.fragment_proxy = {"https": "http://127.0.0.1:" + str(listen_PORT)}
 
     def query(self, server_name):
-        offline_ip = offline_DNS.get(server_name)
-        if offline_ip:
-            return offline_ip
-        cached_ip = DNS_cache.get(server_name)
-        if cached_ip:
-            return cached_ip
-        try:
-            query_message = dns.message.make_query(server_name, "A")
-            query_base64 = base64.urlsafe_b64encode(query_message.to_wire()).decode("ascii").rstrip("=")
-            query_url = self.url + query_base64
-            response = self.req.get(
-                query_url,
-                params={"type": "A", "ct": "application/dns-message"},
-                headers={"accept": "application/dns-message"},
-                proxies=self.fragment_proxy,
-                timeout=my_socket_timeout,
-            )
-            content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-            if response.status_code != 200 or content_type != "application/dns-message":
-                return None
-            answer = dns.message.from_wire(response.content)
-            for record in answer.answer:
-                if record.rdtype == dns.rdatatype.A and len(record):
-                    resolved_ip = record[0].address
-                    DNS_cache[server_name] = resolved_ip
-                    return resolved_ip
-        except Exception as exc:
-            if is_logging:
-                print("DoH error:", repr(exc))
+        name = server_name.rstrip(".").lower()
+        bootstrap_ip = offline_DNS.get(name)
+        if bootstrap_ip:
+            return bootstrap_ip
+
+        now = time.monotonic()
+        with DNS_cache_lock:
+            cached = DNS_cache.get(name)
+            if cached and cached[1] > now:
+                _bump_stat("dns_cache_hits")
+                return cached[0]
+            if cached:
+                DNS_cache.pop(name, None)
+
+        _bump_stat("dns_queries")
+        query_message = dns.message.make_query(name, "A")
+        query_base64 = base64.urlsafe_b64encode(query_message.to_wire()).decode("ascii").rstrip("=")
+
+        for index, endpoint in enumerate(self.urls):
+            response = None
+            try:
+                response = _session().get(
+                    endpoint + query_base64,
+                    params={"type": "A", "ct": "application/dns-message"},
+                    headers={"accept": "application/dns-message"},
+                    proxies=self.fragment_proxy,
+                    timeout=(5, my_socket_timeout),
+                )
+                content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+                if response.status_code != 200 or content_type != "application/dns-message":
+                    continue
+                answer = dns.message.from_wire(response.content)
+                if answer.rcode() != dns.rcode.NOERROR:
+                    continue
+
+                for record in answer.answer:
+                    if record.rdtype == dns.rdatatype.A and len(record):
+                        resolved_ip = record[0].address
+                        ttl = max(0, min(int(record.ttl), 600))
+                        if ttl:
+                            with DNS_cache_lock:
+                                DNS_cache[name] = (resolved_ip, time.monotonic() + ttl)
+                        if index:
+                            _bump_stat("dns_fallbacks")
+                        return resolved_ip
+            except Exception as exc:
+                if is_logging:
+                    print("DoH provider failed:", endpoint, repr(exc))
+            finally:
+                if response is not None:
+                    response.close()
+
+        _bump_stat("dns_failures")
         return None
 
 
@@ -90,14 +150,12 @@ def _close_socket(sock):
 
 def my_downstream(backend_sock, client_sock):
     try:
-        this_ip = backend_sock.getpeername()[0]
-        IP_DL_traffic[this_ip] = IP_DL_traffic.get(this_ip, 0)
         while not _stop_event.is_set():
             data = backend_sock.recv(16384)
             if not data:
                 break
             client_sock.sendall(data)
-            IP_DL_traffic[this_ip] += len(data)
+            _bump_stat("bytes_down", len(data))
     except Exception as exc:
         if is_logging and not _stop_event.is_set():
             print("Downstream closed:", repr(exc))
@@ -115,7 +173,10 @@ def extract_server_name_and_port(data):
     if ":" not in host_port:
         raise ValueError("CONNECT request has no port")
     host, port = host_port.rsplit(":", 1)
-    return host.strip("[]"), int(port)
+    port_number = int(port)
+    if not 1 <= port_number <= 65535:
+        raise ValueError("Invalid destination port")
+    return host.strip("[]").rstrip(".").lower(), port_number
 
 
 class ThreadedServer:
@@ -129,13 +190,17 @@ class ThreadedServer:
         self.sock.bind((self.host, self.port))
         self.clients = set()
         self.clients_lock = threading.Lock()
+        self.connection_slots = threading.BoundedSemaphore(64)
 
     def _serve_client(self, client_sock):
+        _bump_stat("active_connections")
         try:
             self.my_upstream(client_sock)
         finally:
+            _bump_stat("active_connections", -1)
             with self.clients_lock:
                 self.clients.discard(client_sock)
+            self.connection_slots.release()
 
     def close(self):
         _close_socket(self.sock)
@@ -155,10 +220,31 @@ class ThreadedServer:
                 if _stop_event.is_set():
                     break
                 raise
+
+            if not self.connection_slots.acquire(blocking=False):
+                try:
+                    client_sock.sendall(LINE_BREAK.join([
+                        b"HTTP/1.1 503 Service Unavailable",
+                        b"Connection: close",
+                        b"",
+                        b"",
+                    ]))
+                except Exception:
+                    pass
+                _close_socket(client_sock)
+                continue
+
             client_sock.settimeout(my_socket_timeout)
+            client_sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             with self.clients_lock:
                 self.clients.add(client_sock)
-            threading.Thread(target=self._serve_client, args=(client_sock,), daemon=True).start()
+            try:
+                threading.Thread(target=self._serve_client, args=(client_sock,), daemon=True).start()
+            except Exception:
+                with self.clients_lock:
+                    self.clients.discard(client_sock)
+                self.connection_slots.release()
+                _close_socket(client_sock)
 
     def handle_client_request(self, client_socket):
         data = client_socket.recv(16384)
@@ -175,7 +261,7 @@ class ThreadedServer:
             response = LINE_BREAK_TEXT.join([
                 "HTTP/1.1 302 Found",
                 "Location: " + target,
-                "Proxy-agent: Alaki/1.3.0",
+                "Proxy-agent: Alaki/1.4.0",
                 "Connection: close",
                 "",
                 "",
@@ -209,7 +295,7 @@ class ThreadedServer:
             server_socket.connect((server_ip, server_port))
             response = LINE_BREAK.join([
                 b"HTTP/1.1 200 Connection established",
-                b"Proxy-agent: Alaki/1.3.0",
+                b"Proxy-agent: Alaki/1.4.0",
                 b"",
                 b"",
             ])
@@ -219,13 +305,12 @@ class ThreadedServer:
             if is_logging:
                 print("Upstream connection failed:", repr(exc))
             try:
-                response = LINE_BREAK.join([
+                client_socket.sendall(LINE_BREAK.join([
                     b"HTTP/1.1 502 Bad Gateway",
                     b"Connection: close",
                     b"",
                     b"",
-                ])
-                client_socket.sendall(response)
+                ]))
             except Exception:
                 pass
             _close_socket(client_socket)
@@ -239,8 +324,6 @@ class ThreadedServer:
             backend_sock = self.handle_client_request(client_sock)
             if backend_sock is None:
                 return
-            this_ip = backend_sock.getpeername()[0]
-            IP_UL_traffic[this_ip] = IP_UL_traffic.get(this_ip, 0)
             first_data = True
             while not _stop_event.is_set():
                 data = client_sock.recv(16384)
@@ -248,14 +331,13 @@ class ThreadedServer:
                     break
                 if first_data:
                     first_data = False
-                    time.sleep(first_time_sleep)
                     threading.Thread(
                         target=my_downstream, args=(backend_sock, client_sock), daemon=True
                     ).start()
                     send_data_in_fragment(data, backend_sock)
                 else:
                     backend_sock.sendall(data)
-                IP_UL_traffic[this_ip] += len(data)
+                _bump_stat("bytes_up", len(data))
         except Exception as exc:
             if is_logging and not _stop_event.is_set():
                 print("Upstream closed:", repr(exc))
@@ -295,7 +377,7 @@ def stop():
 def main():
     global _server_instance
     print("Alaki proxy listening at 127.0.0.1:" + str(listen_PORT))
-    server = ThreadedServer("", listen_PORT)
+    server = ThreadedServer("127.0.0.1", listen_PORT)
     _server_instance = server
     try:
         server.listen()
