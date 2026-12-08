@@ -202,8 +202,8 @@ fun Home() {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MetricCard("DNS TCP", ping, Modifier.weight(1f))
-                MetricCard("APP RX", formatBytes(rx), Modifier.weight(1f))
-                MetricCard("APP TX", formatBytes(tx), Modifier.weight(1f))
+                MetricCard("UID RX", formatBytes(rx), Modifier.weight(1f))
+                MetricCard("UID TX", formatBytes(tx), Modifier.weight(1f))
             }
         }
         item {
@@ -221,7 +221,7 @@ fun Home() {
         }
         item {
             Text("A small note", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("DNS TCP measures a TCP handshake to the selected resolver IP, not ICMP ping. App RX/TX are Android UID counters, not total tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("DNS TCP measures a TCP handshake to the selected resolver IP, not ICMP ping. UID RX/TX are cumulative Android app counters, not session totals or exact tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
