@@ -1,4 +1,4 @@
-name: Build Web Immortal Guards APK
+name: Build Web Immortal Guards X APK
 
 on:
   workflow_dispatch:
@@ -12,11 +12,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout original app source
+      - name: Checkout original Android source
         uses: actions/checkout@v4
         with:
           repository: mahdisml/WebImmortalGuards
           ref: master
+
+      - name: Checkout maintained app overrides
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.ref }}
+          path: .upgrade
+
+      - name: Apply maintained app updates
+        run: |
+          cp -R .upgrade/overrides/. .
+          sed -i 's/versionCode 1/versionCode 2/' app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.2.0"/' app/build.gradle
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -41,12 +54,12 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon clean assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: WebImmortalGuards-debug-apk
+          name: WebImmortalGuards-X-1.2.0-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
