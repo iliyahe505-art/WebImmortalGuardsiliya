@@ -4,6 +4,13 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'overrides/**'
+      - '.github/workflows/build-android.yml'
+
+concurrency:
+  group: web-immortal-guards-build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -49,6 +56,9 @@ jobs:
 
       - name: Install Android build packages
         run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
+
+      - name: Check Python source syntax
+        run: python -m py_compile app/src/main/python/smlwb.py
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
