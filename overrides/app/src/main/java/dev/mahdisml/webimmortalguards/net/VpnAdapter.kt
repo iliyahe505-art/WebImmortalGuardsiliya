@@ -6,7 +6,6 @@ import com.chaquo.python.Python
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class VpnAdapter {
@@ -14,17 +13,18 @@ class VpnAdapter {
     private var smlwb: PyObject? = null
 
     @Synchronized
-    fun start() {
+    fun start(dnsUrl: String) {
         stop()
         try {
             val module = Python.getInstance().getModule("smlwb")
+            module.callAttr("configure", dnsUrl)
             module.callAttr("prepare")
             smlwb = module
             pythonJob = CoroutineScope(Dispatchers.IO).launch {
                 try {
                     module.callAttr("main")
                 } catch (e: Exception) {
-                    Log.e("WebImmortalGuards", "Python proxy stopped unexpectedly", e)
+                    Log.e("Alaki", "Python proxy stopped unexpectedly", e)
                 } finally {
                     synchronized(this@VpnAdapter) {
                         if (smlwb === module) smlwb = null
@@ -33,7 +33,7 @@ class VpnAdapter {
                 }
             }
         } catch (e: Exception) {
-            Log.e("WebImmortalGuards", "Unable to start Python proxy", e)
+            Log.e("Alaki", "Unable to start Python proxy", e)
             stop()
         }
     }
@@ -43,7 +43,7 @@ class VpnAdapter {
         try {
             smlwb?.callAttr("stop")
         } catch (e: Exception) {
-            Log.w("WebImmortalGuards", "Unable to stop Python proxy cleanly", e)
+            Log.w("Alaki", "Unable to stop Python proxy cleanly", e)
         }
         pythonJob?.cancel()
         pythonJob = null
