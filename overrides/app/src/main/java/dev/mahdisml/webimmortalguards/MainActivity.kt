@@ -234,10 +234,8 @@ private fun MetricCard(label: String, value: String, modifier: Modifier = Modifi
 
 @Composable
 private fun IconButtonSurface(symbol: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = PanelLight, shape = RoundedCornerShape(15.dp)) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            Text(symbol, color = Orange, fontSize = 20.sp)
-        }
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(PanelLight).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text(symbol, color = Orange, fontSize = 20.sp)
     }
 }
 
