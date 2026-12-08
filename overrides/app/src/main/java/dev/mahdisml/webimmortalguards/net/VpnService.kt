@@ -111,12 +111,17 @@ class VpnService : VpnService() {
                 if (selected.isEmpty()) {
                     throw IllegalStateException("Select at least one app for Only selected mode")
                 }
+                var allowedCount = 0
                 selected.forEach { packageId ->
                     try {
                         builder.addAllowedApplication(packageId)
+                        allowedCount++
                     } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
                         Log.w("Alaki", "Skipping unavailable app: $packageId")
                     }
+                }
+                if (allowedCount == 0) {
+                    throw IllegalStateException("No selected apps are installed")
                 }
             } else {
                 builder.addDisallowedApplication(package_name)
