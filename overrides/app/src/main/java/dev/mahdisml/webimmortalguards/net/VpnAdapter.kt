@@ -18,6 +18,7 @@ class VpnAdapter {
         stop()
         try {
             val module = Python.getInstance().getModule("smlwb")
+            module.callAttr("prepare")
             smlwb = module
             pythonJob = CoroutineScope(Dispatchers.IO).launch {
                 try {
