@@ -11,10 +11,12 @@ import kotlinx.coroutines.launch
 class VpnAdapter {
     private var pythonJob: Job? = null
     private var smlwb: PyObject? = null
+    private var generation: Long = 0
 
     @Synchronized
     fun start(dnsUrl: String) {
         stop()
+        val currentGeneration = ++generation
         try {
             val module = Python.getInstance().getModule("smlwb")
             module.callAttr("configure", dnsUrl)
@@ -27,8 +29,10 @@ class VpnAdapter {
                     Log.e("Alaki", "Python proxy stopped unexpectedly", e)
                 } finally {
                     synchronized(this@VpnAdapter) {
-                        if (smlwb === module) smlwb = null
-                        pythonJob = null
+                        if (generation == currentGeneration) {
+                            smlwb = null
+                            pythonJob = null
+                        }
                     }
                 }
             }
@@ -40,6 +44,7 @@ class VpnAdapter {
 
     @Synchronized
     fun stop() {
+        generation++
         try {
             smlwb?.callAttr("stop")
         } catch (e: Exception) {
