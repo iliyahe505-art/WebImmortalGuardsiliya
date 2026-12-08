@@ -1,4 +1,4 @@
-name: Build Web Immortal Guards X APK
+name: Build Alaki 1.4.0 APK
 
 on:
   workflow_dispatch:
@@ -35,8 +35,8 @@ jobs:
       - name: Apply maintained app updates
         run: |
           cp -R .upgrade/overrides/. .
-          sed -i 's/versionCode 1/versionCode 3/' app/build.gradle
-          sed -i 's/versionName "1.0"/versionName "1.3.0"/' app/build.gradle
+          sed -i 's/versionCode 1/versionCode 4/' app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.4.0"/' app/build.gradle
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -69,7 +69,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Alaki-1.3.0-Debug-APK
+          name: Alaki-1.4.0-Debug-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
