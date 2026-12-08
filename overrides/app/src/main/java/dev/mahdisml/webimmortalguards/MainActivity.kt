@@ -280,7 +280,7 @@ fun Settings() {
                         mode = AppSettings.MODE_ONLY
                         AppSettings.setMode(context, mode)
                     }
-                    HorizontalDivider(color = PanelLight)
+                    Divider(color = PanelLight)
                     ModeRow("All except selected", "Keep local apps outside Alaki", mode == AppSettings.MODE_EXCEPT) {
                         mode = AppSettings.MODE_EXCEPT
                         AppSettings.setMode(context, mode)
