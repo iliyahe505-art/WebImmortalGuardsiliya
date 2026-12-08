@@ -26,6 +26,12 @@ _stop_event = threading.Event()
 _server_instance = None
 
 
+def configure(dns_url):
+    global DNS_url
+    DNS_url = str(dns_url)
+    DNS_cache.clear()
+
+
 class DnsOverFragment:
     def __init__(self):
         self.url = DNS_url
@@ -36,11 +42,9 @@ class DnsOverFragment:
         offline_ip = offline_DNS.get(server_name)
         if offline_ip:
             return offline_ip
-
         cached_ip = DNS_cache.get(server_name)
         if cached_ip:
             return cached_ip
-
         try:
             query_message = dns.message.make_query(server_name, "A")
             query_base64 = base64.urlsafe_b64encode(query_message.to_wire()).decode("ascii").rstrip("=")
@@ -54,10 +58,7 @@ class DnsOverFragment:
             )
             content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
             if response.status_code != 200 or content_type != "application/dns-message":
-                if is_logging:
-                    print("DoH request failed:", response.status_code, response.reason)
                 return None
-
             answer = dns.message.from_wire(response.content)
             for record in answer.answer:
                 if record.rdtype == dns.rdatatype.A and len(record):
@@ -148,18 +149,15 @@ class ThreadedServer:
                 if _stop_event.is_set():
                     break
                 raise
-
             client_sock.settimeout(my_socket_timeout)
             with self.clients_lock:
                 self.clients.add(client_sock)
-            thread_up = threading.Thread(target=self._serve_client, args=(client_sock,), daemon=True)
-            thread_up.start()
+            threading.Thread(target=self._serve_client, args=(client_sock,), daemon=True).start()
 
     def handle_client_request(self, client_socket):
         data = client_socket.recv(16384)
         if not data:
             return None
-
         if data.startswith(b"CONNECT "):
             server_name, server_port = extract_server_name_and_port(data)
         elif data.startswith((b"GET ", b"POST ")):
@@ -170,7 +168,7 @@ class ThreadedServer:
             target = parts[1].replace("http://", "https://", 1)
             response = (
                 "HTTP/1.1 302 Found\r\nLocation: " + target +
-                "\r\nProxy-agent: WebImmortalGuards/1.2.0\r\nConnection: close\r\n\r\n"
+                "\r\nProxy-agent: Alaki/1.3.0\r\nConnection: close\r\n\r\n"
             )
             client_socket.sendall(response.encode("latin-1"))
             _close_socket(client_socket)
@@ -180,25 +178,21 @@ class ThreadedServer:
             _close_socket(client_socket)
             return None
 
+        server_socket = None
         try:
-            if is_logging:
-                print(server_name, "-->", server_port)
             server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             server_socket.settimeout(my_socket_timeout)
             server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-
             try:
                 socket.inet_aton(server_name)
                 server_ip = server_name
             except OSError:
                 server_ip = self.DoH.query(server_name)
-
             if not server_ip:
                 raise OSError("DNS lookup failed for " + server_name)
-
             server_socket.connect((server_ip, server_port))
             client_socket.sendall(
-                b"HTTP/1.1 200 Connection established\r\nProxy-agent: WebImmortalGuards/1.2.0\r\n\r\n"
+                b"HTTP/1.1 200 Connection established\r\nProxy-agent: Alaki/1.3.0\r\n\r\n"
             )
             return server_socket
         except Exception as exc:
@@ -209,10 +203,8 @@ class ThreadedServer:
             except Exception:
                 pass
             _close_socket(client_socket)
-            try:
-                server_socket.close()
-            except Exception:
-                pass
+            if server_socket is not None:
+                _close_socket(server_socket)
             return None
 
     def my_upstream(self, client_sock):
@@ -221,27 +213,22 @@ class ThreadedServer:
             backend_sock = self.handle_client_request(client_sock)
             if backend_sock is None:
                 return
-
             this_ip = backend_sock.getpeername()[0]
             IP_UL_traffic[this_ip] = IP_UL_traffic.get(this_ip, 0)
             first_data = True
-
             while not _stop_event.is_set():
                 data = client_sock.recv(16384)
                 if not data:
                     break
-
                 if first_data:
                     first_data = False
                     time.sleep(first_time_sleep)
-                    thread_down = threading.Thread(
+                    threading.Thread(
                         target=my_downstream, args=(backend_sock, client_sock), daemon=True
-                    )
-                    thread_down.start()
+                    ).start()
                     send_data_in_fragment(data, backend_sock)
                 else:
                     backend_sock.sendall(data)
-
                 IP_UL_traffic[this_ip] += len(data)
         except Exception as exc:
             if is_logging and not _stop_event.is_set():
@@ -257,17 +244,14 @@ def send_data_in_fragment(data, sock):
     if length <= 2 or num_fragment <= 1:
         sock.sendall(data)
         return
-
     fragment_count = min(num_fragment, length)
     boundaries = sorted(random.sample(range(1, length), fragment_count - 1))
     previous = 0
-
     for boundary in boundaries:
         sock.sendall(data[previous:boundary])
         previous = boundary
         if fragment_sleep > 0:
             time.sleep(fragment_sleep)
-
     sock.sendall(data[previous:])
 
 
@@ -284,7 +268,7 @@ def stop():
 
 def main():
     global _server_instance
-    print("Now listening at: 127.0.0.1:" + str(listen_PORT))
+    print("Alaki proxy listening at 127.0.0.1:" + str(listen_PORT))
     server = ThreadedServer("", listen_PORT)
     _server_instance = server
     try:
