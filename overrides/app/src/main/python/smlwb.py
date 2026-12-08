@@ -91,7 +91,7 @@ class DnsOverFragment:
             cached = DNS_cache.get(name)
             if cached and cached[1] > now:
                 _bump_stat("dns_cache_hits")
-                return cached[0]
+                return list(cached[0])
             if cached:
                 DNS_cache.pop(name, None)
 
@@ -104,7 +104,6 @@ class DnsOverFragment:
             try:
                 response = _session().get(
                     endpoint + query_base64,
-                    params={"type": "A", "ct": "application/dns-message"},
                     headers={"accept": "application/dns-message"},
                     proxies=self.fragment_proxy,
                     timeout=(5, my_socket_timeout),
@@ -116,16 +115,22 @@ class DnsOverFragment:
                 if answer.rcode() != dns.rcode.NOERROR:
                     continue
 
+                addresses = []
+                ttl_values = []
                 for record in answer.answer:
-                    if record.rdtype == dns.rdatatype.A and len(record):
-                        resolved_ip = record[0].address
-                        ttl = max(0, min(int(record.ttl), 600))
-                        if ttl:
-                            with DNS_cache_lock:
-                                DNS_cache[name] = (resolved_ip, time.monotonic() + ttl)
-                        if index:
-                            _bump_stat("dns_fallbacks")
-                        return resolved_ip
+                    if record.rdtype == dns.rdatatype.A:
+                        ttl_values.append(int(record.ttl))
+                        for item in record:
+                            if item.address not in addresses:
+                                addresses.append(item.address)
+                if addresses:
+                    ttl = max(0, min(min(ttl_values), 600)) if ttl_values else 0
+                    if ttl:
+                        with DNS_cache_lock:
+                            DNS_cache[name] = (addresses, time.monotonic() + ttl)
+                    if index:
+                        _bump_stat("dns_fallbacks")
+                    return addresses
             except Exception as exc:
                 if is_logging:
                     print("DoH provider failed:", endpoint, repr(exc))
@@ -287,12 +292,26 @@ class ThreadedServer:
             server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             try:
                 socket.inet_aton(server_name)
-                server_ip = server_name
+                server_ips = [server_name]
             except OSError:
-                server_ip = self.DoH.query(server_name)
-            if not server_ip:
+                server_ips = self.DoH.query(server_name)
+            if not server_ips:
                 raise OSError("DNS lookup failed for " + server_name)
-            server_socket.connect((server_ip, server_port))
+            last_error = None
+            connected = False
+            for server_ip in server_ips:
+                try:
+                    server_socket.connect((server_ip, server_port))
+                    connected = True
+                    break
+                except OSError as exc:
+                    last_error = exc
+                    _close_socket(server_socket)
+                    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    server_socket.settimeout(my_socket_timeout)
+                    server_socket.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            if not connected:
+                raise last_error or OSError("Unable to connect to any resolved address")
             response = LINE_BREAK.join([
                 b"HTTP/1.1 200 Connection established",
                 b"Proxy-agent: Alaki/1.4.0",
