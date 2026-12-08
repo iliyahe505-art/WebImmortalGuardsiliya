@@ -1,8 +1,8 @@
 package dev.mahdisml.webimmortalguards
 
 object Strings {
-    const val version_code = 5
-    const val version = "1.5.0"
+    const val version_code = 6
+    const val version = "1.5.1"
     const val app_name = "Alaki"
     const val greeting_image_des = "Alaki cat"
     const val greeting_text = "A calmer way to keep your connection protected."
