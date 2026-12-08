@@ -163,6 +163,14 @@ fun Home() {
         }
     }
 
+    fun toggleConnection() {
+        vm.setVpnState(context)
+        scope.launch {
+            delay(1200)
+            vm.checkVpnState(context)
+        }
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 28.dp),
@@ -208,7 +216,7 @@ fun Home() {
                                 .clip(CircleShape)
                                 .background(if (vm.vpnState) Orange else PanelLight)
                                 .border(2.dp, if (vm.vpnState) Orange.copy(alpha = 0.55f) else Muted.copy(alpha = 0.22f), CircleShape)
-                                .clickable { vm.setVpnState(context) },
+                                .clickable { toggleConnection() },
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
