@@ -6,7 +6,6 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import dev.mahdisml.webimmortalguards.MainActivity
 import dev.mahdisml.webimmortalguards.Strings
-import dev.mahdisml.webimmortalguards.VpnController
 
 class AlakiTileService : TileService() {
     override fun onStartListening() {
