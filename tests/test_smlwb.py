@@ -18,6 +18,8 @@ class DnsProxyTests(unittest.TestCase):
         with smlwb._stats_lock:
             for key in smlwb._stats:
                 smlwb._stats[key] = 0
+        with smlwb._provider_health_lock:
+            smlwb._provider_cooldowns.clear()
 
     def test_bootstrap_addresses_are_returned_as_lists(self):
         resolver = smlwb.DnsOverFragment()
@@ -61,6 +63,34 @@ class DnsProxyTests(unittest.TestCase):
         self.assertEqual(session.get.call_count, 2)
         self.assertEqual(smlwb.get_stats()["dns_fallbacks"], 1)
         self.assertEqual(smlwb.get_stats()["dns_cache_hits"], 1)
+
+    def test_failed_provider_is_temporarily_skipped(self):
+        def dns_response(name, ip):
+            query = dns.message.make_query(name, "A")
+            answer = dns.message.make_response(query)
+            answer.answer.append(dns.rrset.from_text(name + ".", 60, "IN", "A", ip))
+            return Mock(
+                status_code=200,
+                headers={"content-type": "application/dns-message"},
+                content=answer.to_wire(),
+            )
+
+        failed = Mock(status_code=503, headers={}, content=b"")
+        session = Mock()
+        session.get.side_effect = [
+            failed,
+            dns_response("first.example", "203.0.113.20"),
+            dns_response("second.example", "203.0.113.21"),
+        ]
+        resolver = smlwb.DnsOverFragment()
+        with patch.object(smlwb, "_session", return_value=session):
+            self.assertEqual(resolver.query("first.example"), ["203.0.113.20"])
+            self.assertEqual(resolver.query("second.example"), ["203.0.113.21"])
+
+        first_url = session.get.call_args_list[0].args[0]
+        third_url = session.get.call_args_list[2].args[0]
+        self.assertTrue(first_url.startswith(smlwb.DNS_PROVIDERS["rethink"]))
+        self.assertTrue(third_url.startswith(smlwb.DNS_PROVIDERS["cloudflare"]))
 
     def test_expired_dns_cache_is_not_used(self):
         with smlwb.DNS_cache_lock:
