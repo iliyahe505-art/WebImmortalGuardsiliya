@@ -1,36 +1,25 @@
 package dev.mahdisml.webimmortalguards
 
+import android.net.TrafficStats
+import android.os.Process
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,14 +28,23 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.platform.LocalContext
 import dev.mahdisml.webimmortalguards.core.AppCore
+import dev.mahdisml.webimmortalguards.net.VpnController
 import dev.mahdisml.webimmortalguards.ui.MainViewModel
 import dev.mahdisml.webimmortalguards.ui.theme.WebImmortalGuardsTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.InetSocketAddress
+import java.net.Socket
 
-private val Background = Color(0xFF101114)
-private val Panel = Color(0xFF1B1D21)
-private val PrimaryText = Color(0xFFF4F4F5)
-private val SecondaryText = Color(0xFF9A9DA5)
-private val Accent = Color(0xFFD5D7DC)
+private val Ink = Color(0xFF211A16)
+private val Background = Color(0xFF12100F)
+private val Panel = Color(0xFF211D1A)
+private val PanelLight = Color(0xFF2A241F)
+private val Orange = Color(0xFFF28C28)
+private val Cream = Color(0xFFFFF3E6)
+private val Muted = Color(0xFFB7A99D)
+private val Green = Color(0xFF9BCB9A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,16 +52,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val mainViewModel: MainViewModel = viewModel()
             val context = LocalContext.current
-
-            LaunchedEffect(Unit) {
-                mainViewModel.checkPageState(context)
-            }
-
+            LaunchedEffect(Unit) { mainViewModel.checkPageState(context) }
             WebImmortalGuardsTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = Background
-                ) {
+                Surface(Modifier.fillMaxSize(), color = Background) {
                     when (mainViewModel.pageState) {
                         0 -> Greeting()
                         1 -> Home()
@@ -78,231 +69,319 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun LoadingScreen() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("Web Immortal Guards", color = SecondaryText, fontSize = 14.sp)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text("Alaki", color = Orange, fontSize = 24.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 fun Greeting() {
     val context = LocalContext.current
-    val mainViewModel: MainViewModel = viewModel()
-
+    val vm: MainViewModel = viewModel()
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 28.dp, vertical = 36.dp),
+        Modifier.fillMaxSize().padding(28.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.Start
     ) {
+        ImageMark(Modifier.size(92.dp))
+        Spacer(Modifier.height(26.dp))
+        Text("MEET ALAKI", color = Orange, fontSize = 12.sp, letterSpacing = 2.2.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+        Text("A little cat.\nA calmer connection.", color = Cream, fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
         Text(
-            text = "WEB IMMORTAL GUARDS",
-            color = SecondaryText,
-            fontSize = 12.sp,
-            letterSpacing = 1.8.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = "A quieter, safer connection.",
-            color = PrimaryText,
-            fontSize = 29.sp,
-            lineHeight = 36.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "This experimental tool helps protect against DNS manipulation. It is not a VPN and does not hide your IP address. Use it only when you need it.",
-            color = SecondaryText,
-            fontSize = 15.sp,
-            lineHeight = 23.sp
+            "Choose which apps use Alaki, keep your connection settings close, and get back to what matters.",
+            color = Muted, fontSize = 15.sp, lineHeight = 23.sp
         )
         Spacer(Modifier.height(34.dp))
         Button(
-            onClick = { mainViewModel.greetingsDone(context) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Accent,
-                contentColor = Background
-            )
-        ) {
-            Text("Continue", modifier = Modifier.padding(vertical = 5.dp))
-        }
+            onClick = { vm.greetingsDone(context) },
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Ink)
+        ) { Text("Get started", fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.height(18.dp))
+        Text("Alaki is a DNS-over-HTTPS proxy helper, not a full privacy VPN.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
+}
+
+@Composable
+private fun ImageMark(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Image(
+        painter = painterResource(R.drawable.alaki_cat),
+        contentDescription = "Alaki orange cat",
+        modifier = modifier.clip(RoundedCornerShape(26.dp))
+    )
 }
 
 @Composable
 fun Home() {
     val context = LocalContext.current
-    val mainViewModel: MainViewModel = viewModel()
+    val vm: MainViewModel = viewModel()
+    var ping by remember { mutableStateOf("--") }
+    var rx by remember { mutableLongStateOf(TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)) }
+    var tx by remember { mutableLongStateOf(TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)) }
 
-    LaunchedEffect(Unit) {
-        mainViewModel.checkVpnState(context)
-    }
-
-    var firstResume by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) { vm.checkVpnState(context) }
     AppCore.OnLifecycleEvent { _, event ->
-        if (event == Lifecycle.Event.ON_RESUME) {
-            if (firstResume) {
-                firstResume = false
-            } else {
-                mainViewModel.checkVpnState(context)
+        if (event == Lifecycle.Event.ON_RESUME) vm.checkVpnState(context)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            rx = TrafficStats.getUidRxBytes(Process.myUid()).coerceAtLeast(0L)
+            tx = TrafficStats.getUidTxBytes(Process.myUid()).coerceAtLeast(0L)
+            ping = withContext(Dispatchers.IO) {
+                try {
+                    val started = System.currentTimeMillis()
+                    Socket().use { it.connect(InetSocketAddress("sky.rethinkdns.com", 443), 2500) }
+                    "${System.currentTimeMillis() - started} ms"
+                } catch (_: Exception) { "Unavailable" }
             }
+            delay(15000)
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "WEB IMMORTAL GUARDS",
-                color = SecondaryText,
-                fontSize = 11.sp,
-                letterSpacing = 1.5.sp,
-                fontWeight = FontWeight.Medium
-            )
-            Button(
-                onClick = { mainViewModel.pageState = 2 },
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Panel,
-                    contentColor = PrimaryText
-                )
-            ) {
-                Text("Settings")
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ImageMark(Modifier.size(48.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Alaki", color = Cream, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("YOUR LITTLE CONNECTION COMPANION", color = Muted, fontSize = 9.sp, letterSpacing = 1.1.sp)
+                }
+                IconButtonSurface("⚙") { vm.pageState = 2 }
             }
         }
-
-        Spacer(Modifier.height(34.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 30.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = Panel)
             ) {
-                Text(
-                    text = if (mainViewModel.vpnState) "Protection is on" else "Protection is off",
-                    color = PrimaryText,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = if (mainViewModel.vpnState)
-                        "DNS protection is currently active."
-                    else
-                        "Turn on the service when you need DNS protection.",
-                    color = SecondaryText,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(30.dp))
-                Switch(
-                    checked = mainViewModel.vpnState,
-                    onCheckedChange = { mainViewModel.setVpnState(context) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Background,
-                        checkedTrackColor = Accent,
-                        uncheckedThumbColor = SecondaryText,
-                        uncheckedTrackColor = Background,
-                        uncheckedBorderColor = SecondaryText
+                Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(if (vm.vpnState) Green else Muted))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (vm.vpnState) "PROTECTION ACTIVE" else "READY WHEN YOU ARE", color = if (vm.vpnState) Green else Muted, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.weight(1f))
+                        Text("1.3.0", color = Muted, fontSize = 11.sp)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Text(if (vm.vpnState) "You're all set." else "Stay in control.", color = Cream, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (vm.vpnState) "Alaki is handling traffic for the apps in your current profile."
+                        else "Turn Alaki on when you want your selected apps to use the proxy.",
+                        color = Muted, fontSize = 14.sp, lineHeight = 20.sp
                     )
-                )
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    text = if (mainViewModel.vpnState) "ON" else "OFF",
-                    color = if (mainViewModel.vpnState) Accent else SecondaryText,
-                    fontSize = 12.sp,
-                    letterSpacing = 2.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                    Spacer(Modifier.height(22.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (vm.vpnState) "ON" else "OFF", color = Orange, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                            Text("Connection", color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Switch(
+                            checked = vm.vpnState,
+                            onCheckedChange = { vm.setVpnState(context) },
+                            colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Orange, uncheckedThumbColor = Muted, uncheckedTrackColor = PanelLight)
+                        )
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(22.dp))
-        Text(
-            text = "DNS over HTTPS · Automatic server",
-            color = SecondaryText,
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center
-        )
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("PING", ping, Modifier.weight(1f))
+                MetricCard("DOWNLOAD", formatBytes(rx), Modifier.weight(1f))
+                MetricCard("UPLOAD", formatBytes(tx), Modifier.weight(1f))
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth().clickable { vm.pageState = 2 }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = PanelLight)) {
+                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("🐈", fontSize = 24.sp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("App routing", color = Cream, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (AppSettings.mode(context) == AppSettings.MODE_ONLY) "Only selected apps use Alaki" else "All apps except selected ones use Alaki", color = Muted, fontSize = 12.sp)
+                    }
+                    Text("›", color = Orange, fontSize = 28.sp)
+                }
+            }
+        }
+        item {
+            Text("A small note", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Ping checks the DoH host over TCP. Traffic figures are Android's per-app network counters and may include background app traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 10.dp)) {
+            Text(label, color = Muted, fontSize = 9.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(7.dp))
+            Text(value, color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun IconButtonSurface(symbol: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = PanelLight, shape = RoundedCornerShape(15.dp)) {
+        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+            Text(symbol, color = Orange, fontSize = 20.sp)
+        }
     }
 }
 
 @Composable
 fun Settings() {
-    val mainViewModel: MainViewModel = viewModel()
+    val context = LocalContext.current
+    val vm: MainViewModel = viewModel()
+    BackHandler { vm.pageState = 1 }
+    var mode by remember { mutableStateOf(AppSettings.mode(context)) }
+    var selected by remember { mutableStateOf(AppSettings.selected(context)) }
+    var reconnect by remember { mutableStateOf(AppSettings.autoReconnect(context)) }
+    var dns by remember { mutableStateOf(AppSettings.dns(context)) }
+    val apps = remember { InstalledApps.load(context) }
 
-    BackHandler {
-        mainViewModel.pageState = 1
+    fun saveSelection(next: Set<String>) {
+        selected = next
+        AppSettings.setSelected(context, next)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 28.dp)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Button(
-            onClick = { mainViewModel.pageState = 1 },
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Panel,
-                contentColor = PrimaryText
-            )
-        ) {
-            Text("Back")
-        }
-        Spacer(Modifier.height(30.dp))
-        Text(
-            text = "Settings",
-            color = PrimaryText,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Spacer(Modifier.height(22.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
-        ) {
-            Column(Modifier.padding(20.dp)) {
-                Text("DNS server", color = PrimaryText, fontSize = 15.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("Automatic · DNS over HTTPS", color = SecondaryText, fontSize = 13.sp)
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButtonSurface("‹") { vm.pageState = 1 }
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text("Settings", color = Cream, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    Text("Make Alaki work your way", color = Muted, fontSize = 12.sp)
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Panel)
-        ) {
-            Column(Modifier.padding(20.dp)) {
-                Text("About", color = PrimaryText, fontSize = 15.sp)
-                Spacer(Modifier.height(6.dp))
-                Text("Web Immortal Guards", color = SecondaryText, fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Text("Version 1.2.0", color = SecondaryText, fontSize = 13.sp)
+        item {
+            SectionTitle("SPLIT TUNNELING", "Choose which apps are routed through Alaki.")
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeRow("Only selected apps", "For example, YouTube only", mode == AppSettings.MODE_ONLY) {
+                        mode = AppSettings.MODE_ONLY
+                        AppSettings.setMode(context, mode)
+                    }
+                    HorizontalDivider(color = PanelLight)
+                    ModeRow("All except selected", "Keep local apps outside Alaki", mode == AppSettings.MODE_EXCEPT) {
+                        mode = AppSettings.MODE_EXCEPT
+                        AppSettings.setMode(context, mode)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = {
+                            mode = AppSettings.MODE_ONLY
+                            AppSettings.setMode(context, mode)
+                            saveSelection(setOf("com.google.android.youtube"))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Orange)
+                    ) { Text("Set YouTube Only") }
+                }
             }
+        }
+        item {
+            SectionTitle("YOUR APPS", "${selected.size} selected · ${apps.size} apps found")
+        }
+        items(apps, key = { it.packageName }) { app ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).clickable {
+                    saveSelection(if (selected.contains(app.packageName)) selected - app.packageName else selected + app.packageName)
+                }.padding(horizontal = 15.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(app.label, color = Cream, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(app.packageName, color = Muted, fontSize = 10.sp, maxLines = 1)
+                }
+                Checkbox(
+                    checked = selected.contains(app.packageName),
+                    onCheckedChange = { checked ->
+                        saveSelection(if (checked) selected + app.packageName else selected - app.packageName)
+                    },
+                    colors = CheckboxDefaults.colors(checkedColor = Orange, uncheckedColor = Muted, checkmarkColor = Ink)
+                )
+            }
+        }
+        item {
+            SectionTitle("CONNECTION", "Small tools for a steadier connection.")
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Auto reconnect", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Restart the local proxy if it stops", color = Muted, fontSize = 11.sp)
+                        }
+                        Switch(checked = reconnect, onCheckedChange = {
+                            reconnect = it
+                            AppSettings.setAutoReconnect(context, it)
+                        }, colors = SwitchDefaults.colors(checkedThumbColor = Ink, checkedTrackColor = Orange))
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = PanelLight)
+                    Text("DNS over HTTPS provider", color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    listOf("auto" to "Automatic", "cloudflare" to "Cloudflare", "quad9" to "Quad9").forEach { (key, label) ->
+                        ModeRow(label, when (key) { "cloudflare" -> "1.1.1.1 · DNS over HTTPS"; "quad9" -> "9.9.9.9 · DNS over HTTPS"; else -> "RethinkDNS · Automatic" }, dns == key) {
+                            dns = key
+                            AppSettings.setDns(context, key)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SectionTitle("QUICK SETTINGS", "Add Alaki to your Android quick settings panel.")
+            Text("Swipe down twice, tap the pencil / edit button, then drag the Alaki tile into your active tiles.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        }
+        item {
+            Text("Alaki 1.3.0  ·  DNS-over-HTTPS proxy helper, not a full VPN.", color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
         }
     }
+}
+
+@Composable
+private fun SectionTitle(title: String, subtitle: String) {
+    Column(Modifier.padding(top = 8.dp, bottom = 2.dp)) {
+        Text(title, color = Orange, fontSize = 11.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Muted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun ModeRow(title: String, subtitle: String, checked: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Cream, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 11.sp)
+        }
+        RadioButton(selected = checked, onClick = onClick, colors = RadioButtonDefaults.colors(selectedColor = Orange, unselectedColor = Muted))
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes < 1024) return "${bytes} B"
+    val kb = bytes / 1024.0
+    if (kb < 1024) return String.format("%.1f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024) return String.format("%.1f MB", mb)
+    return String.format("%.1f GB", mb / 1024.0)
 }
