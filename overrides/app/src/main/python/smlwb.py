@@ -13,7 +13,11 @@ num_fragment = 300
 fragment_sleep = 0.001
 is_logging = False
 DNS_url = "https://sky.rethinkdns.com/?dns="
-offline_DNS = {\n    "sky.rethinkdns.com": "172.67.162.27",\n    "cloudflare-dns.com": "1.1.1.1",\n    "dns.quad9.net": "9.9.9.9",\n}
+offline_DNS = {
+    "sky.rethinkdns.com": "172.67.162.27",
+    "cloudflare-dns.com": "1.1.1.1",
+    "dns.quad9.net": "9.9.9.9",
+}
 my_socket_timeout = 21
 first_time_sleep = 0.1
 accept_time_sleep = 0.01
@@ -101,7 +105,8 @@ def my_downstream(backend_sock, client_sock):
 
 
 def extract_server_name_and_port(data):
-    request_line = data.split(b"\r\n", 1)[0].decode("ascii", errors="replace")
+    request_line = data.split(b"\r
+", 1)[0].decode("ascii", errors="replace")
     parts = request_line.split()
     if len(parts) < 2:
         raise ValueError("Invalid proxy request")
@@ -161,20 +166,29 @@ class ThreadedServer:
         if data.startswith(b"CONNECT "):
             server_name, server_port = extract_server_name_and_port(data)
         elif data.startswith((b"GET ", b"POST ")):
-            first_line = data.split(b"\r\n", 1)[0].decode("latin-1", errors="replace")
+            first_line = data.split(b"\r
+", 1)[0].decode("latin-1", errors="replace")
             parts = first_line.split()
             if len(parts) < 2:
                 raise ValueError("Invalid HTTP request")
             target = parts[1].replace("http://", "https://", 1)
             response = (
-                "HTTP/1.1 302 Found\r\nLocation: " + target +
-                "\r\nProxy-agent: Alaki/1.3.0\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 302 Found\r
+Location: " + target +
+                "\r
+Proxy-agent: Alaki/1.3.0\r
+Connection: close\r
+\r
+"
             )
             client_socket.sendall(response.encode("latin-1"))
             _close_socket(client_socket)
             return None
         else:
-            client_socket.sendall(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
+            client_socket.sendall(b"HTTP/1.1 400 Bad Request\r
+Connection: close\r
+\r
+")
             _close_socket(client_socket)
             return None
 
@@ -192,14 +206,20 @@ class ThreadedServer:
                 raise OSError("DNS lookup failed for " + server_name)
             server_socket.connect((server_ip, server_port))
             client_socket.sendall(
-                b"HTTP/1.1 200 Connection established\r\nProxy-agent: Alaki/1.3.0\r\n\r\n"
+                b"HTTP/1.1 200 Connection established\r
+Proxy-agent: Alaki/1.3.0\r
+\r
+"
             )
             return server_socket
         except Exception as exc:
             if is_logging:
                 print("Upstream connection failed:", repr(exc))
             try:
-                client_socket.sendall(b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n")
+                client_socket.sendall(b"HTTP/1.1 502 Bad Gateway\r
+Connection: close\r
+\r
+")
             except Exception:
                 pass
             _close_socket(client_socket)
