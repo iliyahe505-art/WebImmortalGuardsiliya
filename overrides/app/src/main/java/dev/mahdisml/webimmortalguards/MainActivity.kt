@@ -6,6 +6,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -166,13 +175,23 @@ fun Home() {
         }
     }
 
+    var connectionBusy by remember { mutableStateOf(false) }
+
     fun toggleConnection() {
+        if (connectionBusy) return
+        val target = !vm.vpnState
+        connectionBusy = true
         vm.setVpnState(context)
         scope.launch {
-            repeat(10) {
-                delay(500)
+            repeat(16) {
+                delay(400)
                 vm.checkVpnState(context)
+                if (VpnController(context).isOn() == target) {
+                    connectionBusy = false
+                    return@launch
+                }
             }
+            connectionBusy = false
         }
     }
 
@@ -215,58 +234,11 @@ fun Home() {
                         color = Muted, fontSize = 14.sp, lineHeight = 20.sp
                     )
                     Spacer(Modifier.height(24.dp))
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.size(204.dp)
-                                .clip(CircleShape)
-                                .clickable { toggleConnection() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(Modifier.fillMaxSize()) {
-                                val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
-                                drawCircle(
-                                    color = if (vm.vpnState) Orange.copy(alpha = 0.13f) else Muted.copy(alpha = 0.07f),
-                                    radius = size.minDimension * 0.49f
-                                )
-                                drawCircle(
-                                    color = if (vm.vpnState) Orange.copy(alpha = 0.52f) else Muted.copy(alpha = 0.22f),
-                                    radius = size.minDimension * 0.46f,
-                                    style = Stroke(width = 1.5.dp.toPx())
-                                )
-                                drawCircle(
-                                    color = if (vm.vpnState) Orange else PanelLight,
-                                    radius = size.minDimension * 0.385f
-                                )
-                                val iconColor = if (vm.vpnState) Ink else Cream
-                                val stroke = 5.dp.toPx()
-                                val iconRadius = size.minDimension * 0.19f
-                                drawArc(
-                                    color = iconColor,
-                                    startAngle = 45f,
-                                    sweepAngle = 270f,
-                                    useCenter = false,
-                                    topLeft = androidx.compose.ui.geometry.Offset(center.x - iconRadius, center.y - iconRadius),
-                                    size = androidx.compose.ui.geometry.Size(iconRadius * 2f, iconRadius * 2f),
-                                    style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                )
-                                drawLine(
-                                    color = iconColor,
-                                    start = androidx.compose.ui.geometry.Offset(center.x, center.y - iconRadius * 1.28f),
-                                    end = androidx.compose.ui.geometry.Offset(center.x, center.y + iconRadius * 0.12f),
-                                    strokeWidth = stroke,
-                                    cap = StrokeCap.Round
-                                )
-                            }
-                            Text(
-                                if (vm.vpnState) "CONNECTED" else "CONNECT",
-                                color = if (vm.vpnState) Ink else Cream,
-                                fontSize = 10.sp,
-                                letterSpacing = 1.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)
-                            )
-                        }
-                    }
+                    PowerControl(
+                        connected = vm.vpnState,
+                        busy = connectionBusy,
+                        onClick = { toggleConnection() }
+                    )
                     Spacer(Modifier.height(12.dp))
                     Text(
                         if (vm.vpnState) "Tap to pause Alaki" else "Tap to start your connection",
@@ -333,6 +305,117 @@ fun Home() {
             Text("A small note", color = Orange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text("UID RX/TX are cumulative Android app counters, not session totals or exact tunneled traffic.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
+    }
+}
+
+@Composable
+private fun PowerControl(
+    connected: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit
+) {
+    val haptics = LocalHapticFeedback.current
+    val progress by animateFloatAsState(
+        targetValue = if (connected) 1f else 0f,
+        animationSpec = tween(durationMillis = 420),
+        label = "power-state"
+    )
+    val centerColor by animateColorAsState(
+        targetValue = if (connected) Orange else PanelLight,
+        animationSpec = tween(420),
+        label = "power-center"
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (connected) Ink else Cream,
+        animationSpec = tween(420),
+        label = "power-icon"
+    )
+    val pulse = rememberInfiniteTransition(label = "power-pulse")
+    val pulseScale by pulse.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "power-pulse-scale"
+    )
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(216.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
+                val min = size.minDimension
+                val outerRadius = min * 0.475f
+                val innerRadius = min * 0.355f
+                val pulseFactor = if (connected) pulseScale else 1f
+                drawCircle(
+                    color = Orange.copy(alpha = 0.045f + 0.055f * progress),
+                    radius = outerRadius * pulseFactor
+                )
+                drawCircle(
+                    color = Orange.copy(alpha = 0.20f + 0.42f * progress),
+                    radius = outerRadius,
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawCircle(
+                    color = Muted.copy(alpha = 0.10f * (1f - progress)),
+                    radius = outerRadius * 0.91f,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawCircle(color = centerColor, radius = innerRadius)
+                val iconRadius = min * 0.105f
+                val stroke = 4.5.dp.toPx()
+                drawArc(
+                    color = iconColor,
+                    startAngle = 48f,
+                    sweepAngle = 264f,
+                    useCenter = false,
+                    topLeft = androidx.compose.ui.geometry.Offset(c.x - iconRadius, c.y - iconRadius - 5.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(iconRadius * 2f, iconRadius * 2f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+                drawLine(
+                    color = iconColor,
+                    start = androidx.compose.ui.geometry.Offset(c.x, c.y - iconRadius * 1.45f - 5.dp.toPx()),
+                    end = androidx.compose.ui.geometry.Offset(c.x, c.y + iconRadius * 0.10f - 5.dp.toPx()),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
+                )
+            }
+            Text(
+                text = if (busy) {
+                    if (connected) "TURNING OFF" else "CONNECTING"
+                } else if (connected) "CONNECTED" else "TAP TO CONNECT",
+                color = if (connected) Orange else Muted,
+                fontSize = 10.sp,
+                letterSpacing = 1.7.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
+            )
+            Box(
+                Modifier.size(166.dp).clip(CircleShape).clickable(
+                    enabled = !busy,
+                    role = Role.Button,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onClick()
+                    }
+                ),
+                contentAlignment = Alignment.Center
+            ) { }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when {
+                busy -> if (connected) "Stopping Alaki..." else "Starting your connection..."
+                connected -> "Tap the power button to disconnect"
+                else -> "Your connection, one tap away"
+            },
+            color = Muted,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
