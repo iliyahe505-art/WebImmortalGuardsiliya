@@ -1,8 +1,8 @@
 package dev.mahdisml.webimmortalguards
 
 object Strings {
-    const val version_code = 3
-    const val version = "1.3.0"
+    const val version_code = 4
+    const val version = "1.4.0"
     const val app_name = "Alaki"
     const val greeting_image_des = "Alaki cat"
     const val greeting_text = "A calmer way to keep your connection protected."
@@ -21,4 +21,5 @@ object Strings {
     const val vpn_address = "10.0.0.2"
     const val start_action = "dev.mahdisml.webimmortalguards.action.startforeground"
     const val stop_action = "dev.mahdisml.webimmortalguards.action.stopforeground"
+    const val restart_proxy_action = "dev.mahdisml.webimmortalguards.action.restartproxy"
 }
