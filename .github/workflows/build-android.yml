@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'overrides/**'
+      - 'tests/**'
       - '.github/workflows/build-android.yml'
 
 concurrency:
