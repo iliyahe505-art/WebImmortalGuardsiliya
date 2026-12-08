@@ -120,6 +120,22 @@ class ThreadedServer:
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.settimeout(1.0)
         self.sock.bind((self.host, self.port))
+        self.clients = set()
+        self.clients_lock = threading.Lock()
+
+    def _serve_client(self, client_sock):
+        try:
+            self.my_upstream(client_sock)
+        finally:
+            with self.clients_lock:
+                self.clients.discard(client_sock)
+
+    def close(self):
+        _close_socket(self.sock)
+        with self.clients_lock:
+            clients = list(self.clients)
+        for client in clients:
+            _close_socket(client)
 
     def listen(self):
         self.sock.listen(128)
@@ -134,7 +150,9 @@ class ThreadedServer:
                 raise
 
             client_sock.settimeout(my_socket_timeout)
-            thread_up = threading.Thread(target=self.my_upstream, args=(client_sock,), daemon=True)
+            with self.clients_lock:
+                self.clients.add(client_sock)
+            thread_up = threading.Thread(target=self._serve_client, args=(client_sock,), daemon=True)
             thread_up.start()
 
     def handle_client_request(self, client_socket):
@@ -261,7 +279,7 @@ def stop():
     _stop_event.set()
     server = _server_instance
     if server is not None:
-        _close_socket(server.sock)
+        server.close()
 
 
 def main():
@@ -272,5 +290,5 @@ def main():
     try:
         server.listen()
     finally:
-        _close_socket(server.sock)
+        server.close()
         _server_instance = None
