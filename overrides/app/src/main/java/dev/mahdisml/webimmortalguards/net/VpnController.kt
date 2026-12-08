@@ -7,6 +7,7 @@ import androidx.core.content.ContextCompat
 import dev.mahdisml.webimmortalguards.Strings.package_name
 import dev.mahdisml.webimmortalguards.Strings.start_action
 import dev.mahdisml.webimmortalguards.Strings.stop_action
+import dev.mahdisml.webimmortalguards.Strings.restart_proxy_action
 
 class VpnController(context: Context) {
     private val appContext = context.applicationContext
@@ -14,6 +15,13 @@ class VpnController(context: Context) {
     fun startVpn() {
         val intent = Intent(appContext, VpnService::class.java).apply {
             action = start_action
+        }
+        ContextCompat.startForegroundService(appContext, intent)
+    }
+
+    fun restartProxy() {
+        val intent = Intent(appContext, VpnService::class.java).apply {
+            action = restart_proxy_action
         }
         ContextCompat.startForegroundService(appContext, intent)
     }
