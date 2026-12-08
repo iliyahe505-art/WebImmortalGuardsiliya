@@ -28,10 +28,12 @@ class MainViewModel : ViewModel() {
             val controller = getController(ctx)
             if (vpnState) {
                 controller.endVpn()
-                vpnState = false
+                vpnState = controller.isOn()
             } else {
                 controller.startVpn()
-                vpnState = true
+                // Do not optimistically show CONNECTED. The service lifecycle
+                // writes the authoritative state after Android establishes it.
+                vpnState = controller.isOn()
             }
         } else {
             ctx.findActivity()?.startActivityForResult(prepared, VPN_PERMISSION_REQUEST)
