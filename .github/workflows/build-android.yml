@@ -57,8 +57,16 @@ jobs:
       - name: Install Android build packages
         run: sdkmanager "platforms;android-33" "build-tools;33.0.2"
 
+      - name: Install Python test dependencies
+        run: python -m pip install dnspython requests
+
       - name: Check Python source syntax
         run: python -m py_compile app/src/main/python/smlwb.py
+
+      - name: Run DNS proxy unit tests
+        env:
+          PYTHONPATH: app/src/main/python
+        run: python -m unittest discover -s .upgrade/tests -v
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
