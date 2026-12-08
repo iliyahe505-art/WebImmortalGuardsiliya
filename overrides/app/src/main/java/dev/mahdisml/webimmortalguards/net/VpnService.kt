@@ -50,6 +50,8 @@ class VpnService : VpnService() {
             restart_proxy_action -> {
                 if (vpnInterface != null) {
                     vpnAdapter.start(AppSettings.dnsUrl(this))
+                } else {
+                    startVpn()
                 }
             }
             else -> startVpn()
