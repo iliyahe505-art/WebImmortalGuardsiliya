@@ -69,6 +69,7 @@ class VpnService : VpnService() {
     @Synchronized
     private fun stopVpn() {
         handler.removeCallbacks(reconnectCheck)
+        VpnController.setServiceActive(this, false)
         vpnAdapter.stop()
         try {
             vpnInterface?.close()
@@ -145,11 +146,13 @@ class VpnService : VpnService() {
             vpnInterface = builder.setSession(app_name).establish()
                 ?: throw IllegalStateException("Android could not establish the VPN interface")
 
+            VpnController.setServiceActive(this, true)
             vpnAdapter.start(AppSettings.dnsUrl(this))
             handler.removeCallbacks(reconnectCheck)
             handler.postDelayed(reconnectCheck, 5000)
         } catch (e: Exception) {
             Log.e("Alaki", "Unable to start service", e)
+            VpnController.setServiceActive(this, false)
             vpnAdapter.stop()
             try { vpnInterface?.close() } catch (_: Exception) { }
             vpnInterface = null
